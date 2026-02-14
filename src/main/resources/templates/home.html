@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Planner</title>
+
+<style>
+:root {
+    --mon: #ffadad; --tue: #ffd6a5; --wed: #fdffb6;
+    --thu: #caffbf; --fri: #9bf6ff; --sat: #a0c4ff; --sun: #bdb2ff;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background-color: #fafafc;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.container {
+    background: white;
+    padding: 20px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    max-width: 95%;
+}
+
+table {
+    border-collapse: separate;
+    border-spacing: 10px;
+    text-align: center;
+}
+
+th {
+    padding: 15px 20px;
+    border-radius: 12px;
+    color: #444;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+}
+
+td {
+    background: #f8f9fa;
+    border-radius: 12px;
+    vertical-align: top;
+    padding: 10px;
+    min-width: 120px;
+    border: 2px dashed #eee;
+}
+
+.col-mon { background-color: var(--mon); }
+.col-tue { background-color: var(--tue); }
+.col-wed { background-color: var(--wed); }
+.col-thu { background-color: var(--thu); }
+.col-fri { background-color: var(--fri); }
+.col-sat { background-color: var(--sat); }
+.col-sun { background-color: var(--sun); }
+
+.task-item {
+    background: white;
+    margin: 5px 0;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.05);
+}
+
+.strike {
+    text-decoration: line-through;
+    color: gray;
+}
+.add-btn {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            width: 60px;
+            height: 60px;
+            background: #ff85a1;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 133, 161, 0.4);
+            transition: transform 0.2s, background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .add-btn:hover {
+            transform: scale(1.1) rotate(90deg);
+            background: #ff5c8a;
+        }
+/* Floating Background Objects */
+        .shape {
+            position: absolute;
+            z-index: -1;
+            opacity: 0.6;
+            animation: float 10s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(100px, 50px) rotate(90deg); }
+            50% { transform: translate(50px, 200px) rotate(180deg); }
+            75% { transform: translate(-50px, 50px) rotate(270deg); }
+            100% { transform: translate(0, 0) rotate(360deg); }
+        }
+        .tooltip {
+    position: relative;
+    cursor: pointer;
+}
+
+.tooltip .tooltiptext {
+    visibility: hidden;
+    width: 200px;
+    background-color: #333;
+    color: #fff;
+    text-align: left;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+
+    position: absolute;
+    z-index: 1;
+    bottom: 120%;
+    left: 50%;
+    transform: translateX(-50%);
+    
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.tooltip:hover .tooltiptext {
+    visibility: visible;
+    opacity: 1;
+}
+        
+</style>
+</head>
+
+<body>
+<div id="bg-decor"></div>
+<div class="container">
+    <table>
+        <thead>
+            <tr>
+                <th th:each="day : ${days}"
+                    th:text="${day}"
+                    th:class="'col-' + ${#strings.substring(day,0,3).toLowerCase()}">
+                </th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td th:each="day : ${days}"
+                    th:with="shortDay=${#strings.substring(day,0,3).toLowerCase()}">
+
+                  
+
+<div th:each="task : ${tasks}"
+     th:if="${task.day != null and task.day.toLowerCase().startsWith(shortDay)}"
+     class="task-item tooltip"
+     th:classappend="${task.check != null and task.check.equalsIgnoreCase('yes')} ? ' strike' : ''"
+     th:attr="data-id=${task.id}"
+     onclick="toggleTask(this.getAttribute('data-id'))">
+
+    <span th:text="${task.taskName}"></span>
+
+    <span class="tooltiptext"
+          th:text="${task.taskDescription}">
+    </span>
+
+</div>
+
+                   
+
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <button onclick="openModal()" 
+    	class="add-btn"
+        style="position:fixed; bottom:30px; right:30px; 
+        width:60px; height:60px; border-radius:50%;
+        background:#ff85a1; color:white; font-size:30px;
+        border:none; cursor:pointer;">
+    +
+</button>
+    
+</div>
+<!-- Modal -->
+<div id="taskModal" 
+     style="display:none; position:fixed; top:0; left:0; 
+     width:100%; height:100%; background:rgba(0,0,0,0.4);
+     justify-content:center; align-items:center;">
+
+    <div style="background:white; padding:20px; border-radius:15px; width:300px;">
+
+        <h3>Add Task</h3>
+
+        <form th:action="@{/page/addTask}" 
+              th:object="${newTask}" 
+              method="post">
+
+            <input type="text" th:field="*{taskName}" 
+                   placeholder="Task Name" required
+                   style="width:100%; margin-bottom:10px;"><br>
+
+            <input type="text" th:field="*{taskDescription}" 
+                   placeholder="Task Description" required
+                   style="width:100%; margin-bottom:10px;"><br>
+
+            <select th:field="*{day}" 
+                    style="width:100%; margin-bottom:10px;" required>
+                <option value="">Select Day</option>
+                <option th:each="day : ${days}"
+                        th:value="${day}"
+                        th:text="${day}">
+                </option>
+            </select><br>
+
+            <select th:field="*{check}" 
+                    style="width:100%; margin-bottom:10px;">
+                <option value="no">Not Completed</option>
+                <option value="yes">Completed</option>
+            </select><br>
+
+            <button type="submit"
+                    
+                    style="width:100%; padding:8px;
+                    background:#ff85a1; color:white; border:none;">
+                Add
+            </button>
+        </form>
+
+        <button onclick="closeModal()" 
+                style="margin-top:10px; width:100%;">
+            Cancel
+        </button>
+    </div>
+</div>
+<!-- Modal -->
+<div id="taskModal" 
+     style="display:none; position:fixed; top:0; left:0; 
+     width:100%; height:100%; background:rgba(0,0,0,0.4);
+     justify-content:center; align-items:center;">
+
+    <div style="background:white; padding:20px; border-radius:15px; width:300px;">
+
+        <h3>Add Task</h3>
+
+        <form th:action="@{/page/addTask}" 
+              th:object="${newTask}" 
+              method="post">
+
+            <input type="text" th:field="*{taskName}" 
+                   placeholder="Task Name" required
+                   style="width:100%; margin-bottom:10px;"><br>
+
+            <input type="text" th:field="*{taskDescription}" 
+                   placeholder="Task Description" required
+                   style="width:100%; margin-bottom:10px;"><br>
+
+            <select th:field="*{day}" 
+                    style="width:100%; margin-bottom:10px;" required>
+                <option value="">Select Day</option>
+                <option th:each="day : ${days}"
+                        th:value="${day}"
+                        th:text="${day}">
+                </option>
+            </select><br>
+
+            <select th:field="*{check}" 
+                    style="width:100%; margin-bottom:10px;">
+                <option value="no">Not Completed</option>
+                <option value="yes">Completed</option>
+            </select><br>
+
+            <button type="submit"
+                    style="width:100%; padding:8px;
+                    background:#ff85a1; color:white; border:none;">
+                Add
+            </button>
+        </form>
+
+        <button onclick="closeModal()" 
+                style="margin-top:10px; width:100%;">
+            Cancel
+        </button>
+    </div>
+</div>
+<script>
+function openModal() {
+    document.getElementById("taskModal").style.display = "flex";
+}
+
+function closeModal() {
+    document.getElementById("taskModal").style.display = "none";
+}
+
+function createShapes() {
+    const colors = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff'];
+    const container = document.getElementById('bg-decor');
+    for (let i = 0; i < 15; i++) {
+        const shape = document.createElement('div');
+        shape.className = 'shape';
+        const size = Math.random() * 50 + 20;
+        shape.style.width = `${size}px`;
+        shape.style.height = `${size}px`;
+        shape.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        shape.style.borderRadius = Math.random() > 0.5 ? '50%' : '10px';
+        shape.style.left = Math.random() * 100 + 'vw';
+        shape.style.top = Math.random() * 100 + 'vh';
+        shape.style.animationDuration = (Math.random() * 10 + 5) + 's';
+        container.appendChild(shape);
+    }
+}
+
+
+function toggleTask(id) {
+    fetch('/organize/toggle/' + id, {
+        method: 'POST'
+    })
+    .then(() => location.reload())
+    .catch(error => console.error(error));
+}
+
+
+createShapes();
+
+
+</script>
+ 
+</body>
+</html>
